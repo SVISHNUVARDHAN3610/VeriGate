@@ -1,0 +1,48 @@
+name: VeriGate CI/CD Evaluation Gate
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verigate-gate:
+    name: Unit Tests & Deploy-Blocking VeriGate CI Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -e .
+
+      - name: Run unit test suite
+        run: |
+          python -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Run deploy-blocking VeriGate CI gate
+        run: |
+          python -m verigate.cli gate --mode verigate --output-json gate-decision.json
+
+      - name: Upload gate decision artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verigate-gate-decision
+          path: gate-decision.json
+          if-no-files-found: ignore
